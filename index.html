@@ -1,0 +1,488 @@
+
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<title>LIFEVERSE</title>
+
+<style>
+* { box-sizing: border-box; }
+body {
+  margin: 0;
+  overflow: hidden;
+  font-family: Arial, sans-serif;
+  background: #111;
+  color: white;
+}
+#hud {
+  position: fixed;
+  top: 15px;
+  left: 15px;
+  z-index: 5;
+  background: #101820dd;
+  padding: 15px;
+  border-radius: 12px;
+  min-width: 190px;
+}
+#hud h2 { margin: 0 0 8px; color: #8ee5cb; }
+#role { color: #f3d38a; }
+#interaction {
+  position: fixed;
+  bottom: 105px;
+  left: 50%;
+  transform: translateX(-50%);
+  background: #142b2bee;
+  padding: 13px 22px;
+  border-radius: 10px;
+  display: none;
+  z-index: 5;
+}
+#controls {
+  position: fixed;
+  bottom: 15px;
+  left: 15px;
+  background: #101820cc;
+  padding: 12px;
+  border-radius: 10px;
+  font-size: 12px;
+  line-height: 1.7;
+  z-index: 5;
+}
+#notice {
+  position: fixed;
+  top: 18px;
+  right: 18px;
+  background: #142b2eee;
+  padding: 12px;
+  border-radius: 10px;
+  display: none;
+  z-index: 6;
+}
+#start {
+  position: fixed;
+  inset: 0;
+  background: #101820;
+  z-index: 10;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  text-align: center;
+}
+#start button {
+  padding: 14px 35px;
+  border: 0;
+  border-radius: 8px;
+  background: #8ee5cb;
+  font-size: 17px;
+  font-weight: bold;
+  cursor: pointer;
+}
+#start h1 { font-size: 48px; letter-spacing: 7px; }
+#start p { color: #bbb; }
+</style>
+
+<script type="importmap">
+{
+  "imports": {
+    "three": "https://cdn.jsdelivr.net/npm/three@0.170.0/build/three.module.js"
+  }
+}
+</script>
+</head>
+
+<body>
+
+<div id="start">
+  <div>
+    <h1>LIFEVERSE</h1>
+    <p>Every person has a life. Every life has a story.</p>
+    <button id="play">ENTER THE WORLD</button>
+    <p>First playable prototype</p>
+  </div>
+</div>
+
+<div id="hud">
+  <h2>LIFEVERSE</h2>
+  <div>Character: <span id="character">Alex</span></div>
+  <div>Occupation: <span id="role">Unemployed</span></div>
+  <div>Location: <span id="location">Neighbourhood</span></div>
+</div>
+
+<div id="interaction">Press E to switch bodies</div>
+<div id="notice"></div>
+
+<div id="controls">
+  <b>CONTROLS</b><br>
+  W A S D – Move<br>
+  Mouse – Look around<br>
+  SHIFT – Run<br>
+  E – Switch bodies<br>
+  ESC – Release mouse
+</div>
+
+<script type="module">
+import * as THREE from 'three';
+
+const scene = new THREE.Scene();
+scene.background = new THREE.Color(0x9bb9ca);
+scene.fog = new THREE.Fog(0x9bb9ca, 35, 150);
+
+const camera = new THREE.PerspectiveCamera(
+  65, innerWidth / innerHeight, 0.1, 250
+);
+
+const renderer = new THREE.WebGLRenderer({ antialias: true });
+renderer.setSize(innerWidth, innerHeight);
+renderer.setPixelRatio(Math.min(devicePixelRatio, 2));
+renderer.shadowMap.enabled = true;
+renderer.shadowMap.type = THREE.PCFSoftShadowMap;
+renderer.outputColorSpace = THREE.SRGBColorSpace;
+document.body.appendChild(renderer.domElement);
+
+scene.add(new THREE.HemisphereLight(0xffffff, 0x52604b, 2));
+
+const sun = new THREE.DirectionalLight(0xffffff, 2.5);
+sun.position.set(-20, 35, 15);
+sun.castShadow = true;
+scene.add(sun);
+
+function box(w,h,d,color,x,y,z) {
+  const mesh = new THREE.Mesh(
+    new THREE.BoxGeometry(w,h,d),
+    new THREE.MeshStandardMaterial({color, roughness: 0.85})
+  );
+  mesh.position.set(x,y,z);
+  mesh.castShadow = true;
+  mesh.receiveShadow = true;
+  scene.add(mesh);
+  return mesh;
+}
+
+// Ground
+box(180, 1, 180, 0x64845d, 0, -0.6, 0);
+
+// Roads
+box(180, 0.08, 13, 0x343a40, 0, -0.05, 0);
+box(13, 0.08, 180, 0x343a40, 0, -0.04, 0);
+
+// Road markings
+for(let i=-80;i<85;i+=12) {
+  box(4,0.02,0.18,0xe5d9a2,i,0.01,0);
+  box(0.18,0.02,4,0xe5d9a2,0,0.02,i);
+}
+
+// Buildings
+function building(x,z,w,d,h,color) {
+  box(w,h,d,color,x,h/2,z);
+  box(w+0.5,0.4,d+0.5,0x343d45,x,h+0.2,z);
+
+  for(let y=2;y<h-1;y+=3) {
+    for(let side=-1;side<=1;side+=2) {
+      box(1.1,1.3,0.12,0x85b5c9,
+        x+side*(w/2+0.03),y,z);
+    }
+  }
+
+  box(1.4,2.3,0x4a3328,x,h/2,z+d/2+0.07);
+}
+
+building(-18,-15,12,12,13,0xb9a48d);
+building(19,-18,14,12,17,0xc4c8ca);
+building(-20,18,13,13,10,0xd4b28e);
+building(19,19,12,12,15,0x9badae);
+building(-43,-20,15,14,19,0xc6b7a0);
+building(43,18,15,14,12,0xb7a2a1);
+
+// Trees
+function tree(x,z) {
+  const trunk = new THREE.Mesh(
+    new THREE.CylinderGeometry(0.25,0.35,3),
+    new THREE.MeshStandardMaterial({color:0x63452e})
+  );
+  trunk.position.set(x,1.5,z);
+  scene.add(trunk);
+
+  const leaves = new THREE.Mesh(
+    new THREE.SphereGeometry(1.8,12,10),
+    new THREE.MeshStandardMaterial({color:0x416c43})
+  );
+  leaves.position.set(x,4,z);
+  leaves.castShadow = true;
+  scene.add(leaves);
+}
+
+for(let x=-55;x<=55;x+=13) {
+  tree(x,-9);
+  tree(x,9);
+}
+
+// Human character builder
+function makePerson(color, skin=0xd4a17c) {
+  const group = new THREE.Group();
+
+  const material = c => new THREE.MeshStandardMaterial({color:c});
+
+  const body = new THREE.Mesh(
+    new THREE.CylinderGeometry(0.38,0.45,1.25,12),
+    material(color)
+  );
+  body.position.y=1.65;
+  body.castShadow=true;
+  group.add(body);
+
+  const head = new THREE.Mesh(
+    new THREE.SphereGeometry(0.32,16,12),
+    material(skin)
+  );
+  head.position.y=2.55;
+  head.castShadow=true;
+  group.add(head);
+
+  const hair = new THREE.Mesh(
+    new THREE.SphereGeometry(0.33,16,10),
+    material(0x30251e)
+  );
+  hair.scale.set(1,0.55,1);
+  hair.position.y=2.78;
+  group.add(hair);
+
+  for(let x of [-0.19,0.19]) {
+    const leg = new THREE.Mesh(
+      new THREE.BoxGeometry(0.23,0.85,0.3),
+      material(0x26364b)
+    );
+    leg.position.set(x,0.55,0);
+    group.add(leg);
+  }
+
+  return group;
+}
+
+// Player
+const player = makePerson(0x267f9d);
+scene.add(player);
+player.position.set(0,0,5);
+
+let yaw = 0;
+let pitch = 0.18;
+let keys = {};
+let activeNPC = null;
+let nearestNPC = null;
+let locked = false;
+
+// NPCs
+const npcs = [];
+
+function addNPC(name,job,x,z,color,dream) {
+  const model = makePerson(color);
+  model.position.set(x,0,z);
+  scene.add(model);
+
+  npcs.push({
+    name,job,model,dream,
+    homeX:x,homeZ:z,
+    angle:Math.random()*6,
+    speed:0.5+Math.random()*0.4
+  });
+}
+
+addNPC("Daniel","Police Officer",4,5,0x253b69,
+  "Become a detective");
+addNPC("Maya","Student",-5,5,0xb85c82,
+  "Become a fashion designer");
+addNPC("Chris","Musician",8,-5,0x9b7140,
+  "Become a famous musician");
+addNPC("Sarah","Doctor",-8,-5,0xeeeeee,
+  "Open her own clinic");
+addNPC("Jordan","Unemployed Teen",12,10,0x487b50,
+  "Become a professional footballer");
+addNPC("Emma","Business Owner",-12,10,0x885b9c,
+  "Build a successful company");
+
+// Keyboard
+addEventListener("keydown", e => {
+  keys[e.key.toLowerCase()] = true;
+
+  if(e.key.toLowerCase()==="e" && nearestNPC) {
+    switchBody(nearestNPC);
+  }
+});
+
+addEventListener("keyup", e => {
+  keys[e.key.toLowerCase()] = false;
+});
+
+// Mouse camera
+renderer.domElement.addEventListener("click",()=>{
+  if(document.pointerLockElement!==renderer.domElement) {
+    renderer.domElement.requestPointerLock();
+  }
+});
+
+document.addEventListener("pointerlockchange",()=>{
+  locked = document.pointerLockElement===renderer.domElement;
+});
+
+document.addEventListener("mousemove",e=>{
+  if(!locked) return;
+  yaw -= e.movementX*0.0025;
+  pitch -= e.movementY*0.002;
+  pitch=Math.max(-0.1,Math.min(0.65,pitch));
+});
+
+// Body switching
+function switchBody(npc) {
+  const oldPosition = player.position.clone();
+
+  scene.remove(player);
+  player.clear();
+
+  const newBody = makePerson(
+    npc.model.children[0].material.color.getHex()
+  );
+
+  while(newBody.children.length) {
+    const child=newBody.children[0];
+    newBody.remove(child);
+    player.add(child);
+  }
+
+  player.position.copy(npc.model.position);
+  player.rotation.y=npc.model.rotation.y;
+  scene.add(player);
+
+  // The player now occupies this NPC's identity
+  npc.model.position.copy(oldPosition);
+  npc.model.visible=false;
+
+  // Make the former player visible as an NPC
+  npc.model.visible=true;
+
+  // Change the identity HUD
+  document.getElementById("character").textContent=npc.name;
+  document.getElementById("role").textContent=npc.job;
+
+  showNotice("You are now living as "+npc.name+"!");
+
+  npc.model.position.copy(oldPosition);
+  activeNPC=npc;
+}
+
+// Notice
+function showNotice(message) {
+  const el=document.getElementById("notice");
+  el.textContent=message;
+  el.style.display="block";
+  setTimeout(()=>el.style.display="none",3500);
+}
+
+// NPC movement and player movement
+const clock=new THREE.Clock();
+
+function animate() {
+  requestAnimationFrame(animate);
+  const dt=Math.min(clock.getDelta(),0.04);
+
+  let forward=0, side=0;
+  if(keys["w"]) forward=1;
+  if(keys["s"]) forward=-1;
+  if(keys["a"]) side=-1;
+  if(keys["d"]) side=1;
+
+  const moving=forward!==0 || side!==0;
+  const speed=keys["shift"]?9:5;
+
+  const direction=new THREE.Vector3(
+    -Math.sin(yaw),0,-Math.cos(yaw)
+  );
+  const right=new THREE.Vector3(
+    Math.cos(yaw),0,-Math.sin(yaw)
+  );
+
+  if(moving) {
+    const movement=direction.multiplyScalar(forward)
+      .add(right.multiplyScalar(side))
+      .normalize().multiplyScalar(speed*dt);
+
+    player.position.add(movement);
+    player.rotation.y=Math.atan2(
+      movement.x,movement.z
+    );
+  }
+
+  player.position.x=THREE.MathUtils.clamp(player.position.x,-75,75);
+  player.position.z=THREE.MathUtils.clamp(player.position.z,-75,75);
+
+  // NPCs wander around
+  for(const npc of npcs) {
+    if(npc===activeNPC) continue;
+
+    npc.angle+=Math.sin(clock.elapsedTime+npc.homeX)*dt*0.15;
+
+    const dx=npc.homeX+Math.sin(npc.angle)*2.5;
+    const dz=npc.homeZ+Math.cos(npc.angle)*2.5;
+
+    npc.model.position.x=THREE.MathUtils.damp(
+      npc.model.position.x,dx,1,dt
+    );
+    npc.model.position.z=THREE.MathUtils.damp(
+      npc.model.position.z,dz,1,dt
+    );
+  }
+
+  // Find closest NPC
+  nearestNPC=null;
+  let closest=3.5;
+
+  for(const npc of npcs) {
+    if(npc===activeNPC) continue;
+    const distance=player.position.distanceTo(npc.model.position);
+    if(distance<closest) {
+      closest=distance;
+      nearestNPC=npc;
+    }
+  }
+
+  const prompt=document.getElementById("interaction");
+  prompt.style.display=nearestNPC?"block":"none";
+
+  if(nearestNPC) {
+    prompt.textContent="Press E to become "+nearestNPC.name+
+      " ("+nearestNPC.job+")";
+  }
+
+  // Camera follows player
+  const cameraDistance=8;
+  const cameraTarget=new THREE.Vector3(
+    player.position.x+Math.sin(yaw)*cameraDistance,
+    player.position.y+4+pitch*5,
+    player.position.z+Math.cos(yaw)*cameraDistance
+  );
+
+  camera.position.lerp(cameraTarget,0.1);
+  camera.lookAt(
+    player.position.x,
+    player.position.y+1.5,
+    player.position.z
+  );
+
+  renderer.render(scene,camera);
+}
+
+// Start game
+document.getElementById("play").onclick=()=>{
+  document.getElementById("start").style.display="none";
+  renderer.domElement.requestPointerLock();
+};
+
+addEventListener("resize",()=>{
+  camera.aspect=innerWidth/innerHeight;
+  camera.updateProjectionMatrix();
+  renderer.setSize(innerWidth,innerHeight);
+});
+
+animate();
+</script>
+</body>
+</html>
